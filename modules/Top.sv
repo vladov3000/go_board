@@ -92,20 +92,44 @@ module Top
         , .o_uart_tx
         );
 
-    assign o_led0        = 0;
-    assign o_led1        = 0;
-    assign o_led2        = 0;
-    assign o_led3        = 0;
-    assign o_vga_hsync   = 0;
-    assign o_vga_vsync   = 0;
-    assign o_vga_red_0   = 0;
-    assign o_vga_red_1   = 0;
-    assign o_vga_red_2   = 0;
-    assign o_vga_green_0 = 0;
-    assign o_vga_green_1 = 0;
-    assign o_vga_green_2 = 0;
-    assign o_vga_blue_0  = 0;
-    assign o_vga_blue_1  = 0;
-    assign o_vga_blue_2  = 0;
+    localparam int TOTAL_COLUMNS  = 800;
+    localparam int TOTAL_ROWS     = 525;
+    localparam int ACTIVE_COLUMNS = 640;
+    localparam int ACTIVE_ROWS    = 480;
+
+    logic[$clog2(TOTAL_COLUMNS - 1):0] column;
+    logic[$clog2(TOTAL_ROWS    - 1):0] row;
+
+    logic[2:0] red;
+    logic[2:0] green;
+    logic[2:0] blue;
+
+    assign red   = column / (ACTIVE_COLUMNS / 8);
+    assign green = 3'h0;
+    assign blue  = row   / (ACTIVE_ROWS / 8);
+
+    Vga #
+        ( .TOTAL_COLUMNS(TOTAL_COLUMNS)
+        , .TOTAL_ROWS(TOTAL_ROWS)
+        , .ACTIVE_COLUMNS(ACTIVE_COLUMNS)
+        , .ACTIVE_ROWS(ACTIVE_ROWS)
+        ) vga_porch
+        ( .i_clock
+        , .i_red  (red)
+        , .i_green(green)
+        , .i_blue (blue)
+        , .o_column(column)
+        , .o_row   (row)
+        , .o_vga_hsync
+        , .o_vga_vsync
+        , .o_red  ({   o_vga_red_2,   o_vga_red_1,   o_vga_red_0 })
+        , .o_green({ o_vga_green_2, o_vga_green_1, o_vga_green_0 })
+        , .o_blue ({  o_vga_blue_2,  o_vga_blue_1,  o_vga_blue_0 })
+        );
+
+    assign o_led0 = 0;
+    assign o_led1 = 0;
+    assign o_led2 = 0;
+    assign o_led3 = 0;
 
 endmodule
