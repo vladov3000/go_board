@@ -100,13 +100,26 @@ module Top
     logic[$clog2(TOTAL_COLUMNS - 1):0] column;
     logic[$clog2(TOTAL_ROWS    - 1):0] row;
 
+    logic color;
+
+    Bitmap bitmap
+        ( .i_clock
+        , .i_index(rx_byte[6:0])
+        , .i_column(column[2:0])
+        , .i_row(row[2:0])
+        , .o_bit(color)
+        );
+
+    logic dot;
+    assign dot = (row[2:0] == 7) & (column[2:0] == 7);
+
     logic[2:0] red;
     logic[2:0] green;
     logic[2:0] blue;
 
-    assign red   = column / (ACTIVE_COLUMNS / 8);
-    assign green = 3'h0;
-    assign blue  = row   / (ACTIVE_ROWS / 8);
+    assign red   = dot ? 3'b011 : { 3 { color } };
+    assign green = dot ? 3'b011 : { 3 { color } };
+    assign blue  = dot ? 3'b011 : { 3 { color } };
 
     Vga #
         ( .TOTAL_COLUMNS(TOTAL_COLUMNS)

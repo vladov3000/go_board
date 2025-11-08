@@ -8,14 +8,21 @@ input=(
     modules/HexDisplay.sv
     modules/SegmentDisplay.sv
     modules/Vga.sv
+    modules/Bitmap.sv
 )
 
 mkdir -p output
 
+if [ "$1" = "--metaprogram" ]; then
+    clang -Wall -fsanitize=undefined -o output/Metaprogram code/Metaprogram.c
+    output/Metaprogram
+    exit 0
+fi
+
 # -Q Hides the license notice printed at the start.
 if [ "$1" = "--simulate-uart" ]; then
     yosys -Q modules/UartSerialize.sv <<< "chparam -set CLOCKS_PER_BIT 2 UartSerialize; write_cxxrtl output/UartSerialize.hpp;"
-    clang++ -std=c++20 -I . -o output/UartSerialize tests/UartSerialize.cpp
+    clang++ -std=c++20 -I . -o output/UartSerialize code/UartSerialize.cpp
     ./output/UartSerialize
 elif [ "$1" = "--simulate-vga" ]; then
     yosys -Q modules/VgaTop.sv modules/Vga.sv << END
@@ -29,7 +36,7 @@ chparam -set FRONT_PORCH_VERTICAL   1 VgaTop;
 chparam -set BACK_PORCH_VERTICAL    1 VgaTop;
 write_cxxrtl output/Vga.hpp;
 END
-    clang++ -std=c++20 -I . -o output/Vga tests/Vga.cpp
+    clang++ -std=c++20 -I . -o output/Vga code/Vga.cpp
     output/Vga
 else
     yosys -Q "${input[@]}" <<< "synth_ice40 -json output/Top.json -top Top;"
