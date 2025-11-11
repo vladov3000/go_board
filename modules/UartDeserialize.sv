@@ -16,9 +16,9 @@ module UartDeserialize
     always_ff @(posedge i_clock)
         rx_bit <= rx_buffer;
 
-    logic [$clog2(CLOCKS_PER_BIT):0] count;
+    logic [$clog2(CLOCKS_PER_BIT) - 1:0] count;
     logic count_half_done = count == CLOCKS_PER_BIT / 2;
-    logic count_done      = count == CLOCKS_PER_BIT;
+    logic count_done      = count == CLOCKS_PER_BIT - 1;
 
     logic start_signal = ~rx_bit;
 

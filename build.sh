@@ -9,13 +9,19 @@ input=(
     modules/SegmentDisplay.sv
     modules/Vga.sv
     modules/Bitmap.sv
+    modules/TextBuffer.sv
+    modules/Ram.sv
+    modules/ShiftRegister.sv
+    modules/VgaCount.sv
 )
 
 mkdir -p output
 
-if [ "$1" = "--metaprogram" ]; then
-    clang -Wall -fsanitize=undefined -o output/Metaprogram code/Metaprogram.c
-    output/Metaprogram
+touch output/default.mem
+
+if [ "$1" = "--bitmap" ]; then
+    clang -Wall -fsanitize=undefined -o output/SerializeBitmap code/SerializeBitmap.c
+    output/SerializeBitmap
     exit 0
 fi
 
@@ -38,6 +44,10 @@ write_cxxrtl output/Vga.hpp;
 END
     clang++ -std=c++20 -I . -o output/Vga code/Vga.cpp
     output/Vga
+elif [ "$1" = "--simulate-top" ]; then
+    yosys -Q "${input[@]}" <<< "write_cxxrtl output/Top.hpp;"
+    clang++ -std=c++20 -I . -o output/Top code/Top.cpp
+    output/Top
 else
     yosys -Q "${input[@]}" <<< "synth_ice40 -json output/Top.json -top Top;"
 fi

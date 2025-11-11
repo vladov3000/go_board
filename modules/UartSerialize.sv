@@ -9,8 +9,8 @@ module UartSerialize
     , output logic      o_uart_tx
     );
 
-    logic[$clog2(CLOCKS_PER_BIT):0] count;
-    logic count_done = count == CLOCKS_PER_BIT;
+    logic[$clog2(CLOCKS_PER_BIT) - 1:0] count;
+    logic count_done = count == CLOCKS_PER_BIT - 1;
 
     typedef enum logic[1:0] { IDLE, START, DATA, STOP } State;
 

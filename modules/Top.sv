@@ -52,6 +52,9 @@ module Top
     , inout tri b_pmod_10
     );
 
+    logic reset;
+    assign reset = i_switch0;
+
     logic      rx_byte_valid;
     logic[7:0] rx_byte;
 
@@ -97,21 +100,92 @@ module Top
     localparam int ACTIVE_COLUMNS = 640;
     localparam int ACTIVE_ROWS    = 480;
 
-    logic[$clog2(TOTAL_COLUMNS - 1):0] column;
-    logic[$clog2(TOTAL_ROWS    - 1):0] row;
+    logic[$clog2(TOTAL_COLUMNS) - 1:0] column;
+    logic[$clog2(TOTAL_ROWS   ) - 1:0] row;
+
+    VgaCount #
+        ( .COLUMNS(TOTAL_COLUMNS)
+        , .ROWS   (TOTAL_ROWS)
+        ) vga_count
+        ( .i_clock
+        , .o_column(column)
+        , .o_row   (row)
+        );
+
+    localparam int MAX_DELAY = 2;
+
+    logic[MAX_DELAY:0][$clog2(TOTAL_COLUMNS) - 1:0] shifted_columns;
+    ShiftRegister #
+        ( .WIDTH($clog2(TOTAL_COLUMNS))
+        , .DEPTH(MAX_DELAY + 1)
+        ) column_shifter
+        ( .i_clock
+        , .i_data(column)
+        , .o_data(shifted_columns)
+        );
+
+    logic[MAX_DELAY:0][$clog2(TOTAL_ROWS) - 1:0] shifted_rows;
+    ShiftRegister #
+        ( .WIDTH($clog2(TOTAL_ROWS))
+        , .DEPTH(MAX_DELAY + 1)
+        ) row_shifter
+        ( .i_clock
+        , .i_data(row)
+        , .o_data(shifted_rows)
+        );
+
+    localparam int SCALE      = 1;
+    localparam int GLYPH_SIZE = 8;
+    localparam int GRID_SIZE  = GLYPH_SIZE * SCALE;
+
+    localparam int TEXT_COLUMNS = ACTIVE_COLUMNS / GLYPH_SIZE;
+    localparam int TEXT_ROWS    = ACTIVE_ROWS    / GLYPH_SIZE;
+
+    logic[$clog2(TEXT_COLUMNS) - 1:0] text_column;
+    assign text_column = shifted_columns[0] / GRID_SIZE;
+
+    logic[$clog2(TEXT_ROWS) - 1:0] text_row;
+    assign text_row = shifted_rows[0] / GRID_SIZE;
+
+    logic[7:0] character;
+
+    TextBuffer #
+        ( .COLUMNS(TEXT_COLUMNS)
+        , .ROWS   (TEXT_ROWS)
+        ) text_buffer
+        ( .i_clock
+        , .i_reset          (reset)
+        , .i_read_column    (text_column)
+        , .i_read_row       (text_row)
+        , .o_read_character (character)
+        , .i_write_enable   (rx_byte_valid)
+        , .i_write_character(rx_byte)
+        );
+
+    logic[$clog2(ACTIVE_COLUMNS) - 1:0] scaled_column;
+    assign scaled_column = shifted_columns[1] / SCALE;
+
+    logic[$clog2(ACTIVE_ROWS) - 1:0] scaled_row;
+    assign scaled_row = shifted_rows[1] / SCALE;
 
     logic color;
 
     Bitmap bitmap
         ( .i_clock
-        , .i_index(rx_byte[6:0])
-        , .i_column(column[2:0])
-        , .i_row(row[2:0])
+        , .i_index(character[6:0])
+        , .i_column(scaled_column[2:0])
+        , .i_row(scaled_row[2:0])
         , .o_bit(color)
         );
 
+    logic grid_column;
+    assign grid_column = column % GRID_SIZE == GRID_SIZE - 1;
+
+    logic grid_row;
+    assign grid_row = row % GRID_SIZE == GRID_SIZE - 1;
+
     logic dot;
-    assign dot = (row[2:0] == 7) & (column[2:0] == 7);
+    assign dot = grid_row & grid_column;
 
     logic[2:0] red;
     logic[2:0] green;
@@ -126,13 +200,13 @@ module Top
         , .TOTAL_ROWS(TOTAL_ROWS)
         , .ACTIVE_COLUMNS(ACTIVE_COLUMNS)
         , .ACTIVE_ROWS(ACTIVE_ROWS)
-        ) vga_porch
+        ) vga
         ( .i_clock
-        , .i_red  (red)
-        , .i_green(green)
-        , .i_blue (blue)
-        , .o_column(column)
-        , .o_row   (row)
+        , .i_red   (red)
+        , .i_green (green)
+        , .i_blue  (blue)
+        , .i_column(column)
+        , .i_row   (row)
         , .o_vga_hsync
         , .o_vga_vsync
         , .o_red  ({   o_vga_red_2,   o_vga_red_1,   o_vga_red_0 })
