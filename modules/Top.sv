@@ -142,10 +142,10 @@ module Top
     localparam int TEXT_ROWS    = ACTIVE_ROWS    / GLYPH_SIZE;
 
     logic[$clog2(TEXT_COLUMNS) - 1:0] text_column;
-    assign text_column = shifted_columns[0] / GRID_SIZE;
+    assign text_column = column / GRID_SIZE;
 
     logic[$clog2(TEXT_ROWS) - 1:0] text_row;
-    assign text_row = shifted_rows[0] / GRID_SIZE;
+    assign text_row = row / GRID_SIZE;
 
     logic[7:0] character;
 
@@ -163,10 +163,10 @@ module Top
         );
 
     logic[$clog2(ACTIVE_COLUMNS) - 1:0] scaled_column;
-    assign scaled_column = shifted_columns[1] / SCALE;
+    assign scaled_column = shifted_columns[0] / SCALE;
 
     logic[$clog2(ACTIVE_ROWS) - 1:0] scaled_row;
-    assign scaled_row = shifted_rows[1] / SCALE;
+    assign scaled_row = shifted_rows[0] / SCALE;
 
     logic color;
 
@@ -179,21 +179,24 @@ module Top
         );
 
     logic grid_column;
-    assign grid_column = column % GRID_SIZE == GRID_SIZE - 1;
+    assign grid_column = shifted_columns[1] % GRID_SIZE == GRID_SIZE - 1;
 
     logic grid_row;
-    assign grid_row = row % GRID_SIZE == GRID_SIZE - 1;
+    assign grid_row = shifted_rows[1] % GRID_SIZE == GRID_SIZE - 1;
 
     logic dot;
     assign dot = grid_row & grid_column;
 
-    logic[2:0] red;
-    logic[2:0] green;
-    logic[2:0] blue;
+    localparam int DOT_COLOR = 3'b011;
 
-    assign red   = dot ? 3'b011 : { 3 { color } };
-    assign green = dot ? 3'b011 : { 3 { color } };
-    assign blue  = dot ? 3'b011 : { 3 { color } };
+    logic[2:0] red;
+    assign red = dot ? DOT_COLOR : { 3 { color } };
+
+    logic[2:0] green;
+    assign green = dot ? DOT_COLOR : { 3 { color } };
+
+    logic[2:0] blue;
+    assign blue = dot ? DOT_COLOR : { 3 { color } };
 
     Vga #
         ( .TOTAL_COLUMNS(TOTAL_COLUMNS)
@@ -205,8 +208,8 @@ module Top
         , .i_red   (red)
         , .i_green (green)
         , .i_blue  (blue)
-        , .i_column(column)
-        , .i_row   (row)
+        , .i_column(shifted_columns[1])
+        , .i_row   (shifted_rows[1])
         , .o_vga_hsync
         , .o_vga_vsync
         , .o_red  ({   o_vga_red_2,   o_vga_red_1,   o_vga_red_0 })

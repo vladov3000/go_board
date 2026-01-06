@@ -13,7 +13,7 @@ static Glyph make_glpyh(uchar* pixels, int width, int depth, int row, int column
         for (int column_offset = 0; column_offset < 8; column_offset++) {
             int pixel_i = depth * (width * (row + row_offset) + column + column_offset);
             int color   = pixels[pixel_i] & 1;
-            glyph      |= (uint64_t) color << (8 * row_offset + column_offset);
+            glyph      |= (Glyph) color << (8 * row_offset + column_offset);
         }
     }
     return glyph;

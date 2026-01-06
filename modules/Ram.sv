@@ -12,19 +12,14 @@ module Ram #
     , input  logic[WIDTH - 1:0]         i_write_data
     );
 
-    /* svlint off unpacked_array */
     (* ram_style = "block" *)
     logic[WIDTH - 1:0] memory[DEPTH - 1:0];
-    /* svlint on unpacked_array */
 
     initial $readmemh(MEMORY_FILE, memory);
 
-    always_ff @(posedge i_clock)
-        o_read_data <= memory[i_read_address];
-
-    always_ff @(posedge i_clock)
-        /* svlint off explicit_if_else */
+    always_ff @(posedge i_clock) begin
         if (i_write_enable) memory[i_write_address] <= i_write_data;
-        /* svlint on explicit_if_else */
+        o_read_data <= memory[i_read_address];
+    end
 
 endmodule

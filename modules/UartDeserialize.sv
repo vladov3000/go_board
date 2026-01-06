@@ -1,5 +1,5 @@
 module UartDeserialize
-    // Clock Frequency / UART Frequency = floor(25 MHz / 115200 Hz)
+    // floor(Clock Frequency / UART Frequency) = floor(25 MHz / 115200 Hz) = 217
     #(parameter int CLOCKS_PER_BIT = 217)
     ( input  logic      i_clock
     , input  logic      i_uart_rx
@@ -7,48 +7,44 @@ module UartDeserialize
     , output logic[7:0] o_byte
     );
 
-    // Buffer to account for metastability.
-    logic rx_buffer;
-    always_ff @(posedge i_clock)
-        rx_buffer <= i_uart_rx;
-
-    logic rx_bit;
-    always_ff @(posedge i_clock)
-        rx_bit <= rx_buffer;
-
-    logic [$clog2(CLOCKS_PER_BIT) - 1:0] count;
-    logic count_half_done = count == CLOCKS_PER_BIT / 2;
-    logic count_done      = count == CLOCKS_PER_BIT - 1;
-
-    logic start_signal = ~rx_bit;
-
     typedef enum logic[1:0] { IDLE, START, DATA, STOP } State;
 
-    State      state;
-    logic[2:0] index;
-    always_ff @(posedge i_clock)
+    State                                state;
+    logic [$clog2(CLOCKS_PER_BIT) - 1:0] count;
+    logic[2:0]                           index;
+
+    logic counted_half = count == (CLOCKS_PER_BIT - 1) / 2;
+    logic count_done   = count == CLOCKS_PER_BIT - 1;
+
+    State next_start_state = i_uart_rx ? IDLE : DATA;
+
+    State next_state;
+    always_comb
         case (state)
-            IDLE   : state <= start_signal ? START : IDLE;
-            START  : state <=
-                count_half_done ? (start_signal ? DATA : IDLE) : START;
-            DATA   : state <= count_done & (index == 7) ? STOP : DATA;
-            STOP   : state <= count_done ? IDLE : STOP;
-            default: state <= IDLE;
+            IDLE   : next_state = i_uart_rx ? IDLE : START;
+            START  : next_state = counted_half ? next_start_state : START;
+            DATA   : next_state = count_done & (index == 7) ? STOP : DATA;
+            STOP   : next_state = count_done ? IDLE : STOP;
+            default: next_state = IDLE;
         endcase
 
-    assign o_byte_valid = (state == STOP) & count_done;
+    always_ff @(posedge i_clock)
+        state <= next_state;
 
     always_ff @(posedge i_clock)
-        if ((state == IDLE) | count_done) count <= 0;
-        else                              count <= count + 1;
+        if (((state == START) & counted_half) | count_done) count <= 0;
+        else                                                count <= count + 1;
 
     always_ff @(posedge i_clock)
-        if (state == START)  index <= 0;
-        else if (count_done) index <= index + 1;
-        else                 index <= index;
+        if (state == IDLE)                     index <= 0;
+        else if ((state == DATA) & count_done) index <= index + 1;
+        else                                   index <= index;
 
     always_ff @(posedge i_clock)
-        if (state == DATA) o_byte[index] <= rx_bit;
-        else               o_byte[index] <= o_byte[index];
+        o_byte_valid <= (state == STOP) & count_done;
+
+    always_ff @(posedge i_clock)
+        if ((state == DATA) & count_done) o_byte[index] <= i_uart_rx;
+        else                              o_byte[index] <= o_byte[index];
 
 endmodule
